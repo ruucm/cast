@@ -46,7 +46,11 @@ node build/cast-sign.mjs "$APP_DIR"
 
 step "[3/6] Build .dmg"
 rm -f "$DMG_PATH"
-hdiutil create -volname "Cast" -srcfolder "$APP_DIR" -ov -format UDZO "$DMG_PATH"
+STAGING_DIR="$(mktemp -d)"
+trap 'rm -rf "$STAGING_DIR"' EXIT
+ditto "$APP_DIR" "$STAGING_DIR/Cast.app"
+ln -s /Applications "$STAGING_DIR/Applications"
+hdiutil create -volname "Cast" -srcfolder "$STAGING_DIR" -ov -format UDZO "$DMG_PATH"
 
 step "[4/6] Sign .dmg"
 codesign --sign "$CODESIGN_IDENTITY" "$DMG_PATH"
