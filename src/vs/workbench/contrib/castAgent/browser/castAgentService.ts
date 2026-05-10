@@ -320,6 +320,7 @@ export class CastAgentService extends Disposable implements ICastAgentService {
 			return;
 		}
 		agent.name = name;
+		this._applyAgentTitle(agent);
 		this._fireChange(agent, 'updated');
 	}
 
@@ -340,6 +341,7 @@ export class CastAgentService extends Disposable implements ICastAgentService {
 		// Brand SVG (Claude / Codex / Cursor / Gemini / …) stays as the
 		// sidebar mark; the user-picked emoji becomes the toast prefix only.
 		agent.emoji = emoji;
+		this._applyAgentTitle(agent);
 		this._fireChange(agent, 'updated');
 	}
 
@@ -357,6 +359,7 @@ export class CastAgentService extends Disposable implements ICastAgentService {
 		if (update.emoji !== undefined) {
 			agent.emoji = update.emoji;
 		}
+		this._applyAgentTitle(agent);
 		this._fireChange(agent, 'updated');
 	}
 
@@ -385,6 +388,7 @@ export class CastAgentService extends Disposable implements ICastAgentService {
 		if (!agent) {
 			return;
 		}
+		this._resetAgentTitle(terminalInstanceId);
 		this._agents.delete(terminalInstanceId);
 		this._onDidChangeAgents.fire({ agent, reason: 'removed' });
 	}
@@ -549,6 +553,7 @@ export class CastAgentService extends Disposable implements ICastAgentService {
 			existing.startedAt = now;
 			existing.finishedAt = undefined;
 			existing.exitCode = undefined;
+			this._applyAgentTitle(existing);
 			this._fireChange(existing, 'updated');
 			return;
 		}
@@ -578,6 +583,7 @@ export class CastAgentService extends Disposable implements ICastAgentService {
 			currentSessionId: undefined,
 		};
 		this._agents.set(instance.instanceId, agent);
+		this._applyAgentTitle(agent);
 		this._onDidChangeAgents.fire({ agent, reason: 'created' });
 		this._logService.info(`[CastAgent] Detected ${input.kind} (${input.source}) in terminal ${instance.instanceId}: ${input.command}`);
 	}
@@ -659,6 +665,34 @@ export class CastAgentService extends Disposable implements ICastAgentService {
 
 	private _fireChange(agent: ICastAgent, reason: ICastAgentChangeEvent['reason']): void {
 		this._onDidChangeAgents.fire({ agent, reason });
+	}
+
+	/**
+	 * Mirror the sidebar's `${emoji} ${name}` label onto the terminal tab so
+	 * editor tabs and terminal panel tabs match what the user sees in the
+	 * Cast view. Wins over the agent CLI's own OSC title sequence (e.g.
+	 * "Claude Code") because TerminalLabelComputer honors `staticTitle`
+	 * before the configured template.
+	 */
+	private _applyAgentTitle(agent: ICastAgent): void {
+		const instance = this._terminalService.instances.find(i => i.instanceId === agent.terminalInstanceId);
+		if (!instance) {
+			return;
+		}
+		void instance.rename(this._formatAgentTitle(agent));
+	}
+
+	private _formatAgentTitle(agent: ICastAgent): string {
+		const emoji = agent.emoji ? `${agent.emoji} ` : '';
+		return `${emoji}${agent.name}`.trim();
+	}
+
+	private _resetAgentTitle(terminalInstanceId: number): void {
+		const instance = this._terminalService.instances.find(i => i.instanceId === terminalInstanceId);
+		if (!instance) {
+			return;
+		}
+		void instance.rename(undefined);
 	}
 
 	handleAgentEvent(terminalInstanceId: number, event: ICastAgentEvent): void {
