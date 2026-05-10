@@ -1217,7 +1217,7 @@ export function registerTerminalActions() {
 		icon: newTerminalIcon,
 		keybinding: {
 			primary: KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.Backquote,
-			mac: { primary: KeyMod.WinCtrl | KeyMod.Shift | KeyCode.Backquote },
+			mac: { primary: KeyMod.CtrlCmd | KeyCode.KeyK, secondary: [KeyMod.WinCtrl | KeyMod.Shift | KeyCode.Backquote] },
 			weight: KeybindingWeight.WorkbenchContrib
 		},
 		run: async (c, accessor, args) => {
