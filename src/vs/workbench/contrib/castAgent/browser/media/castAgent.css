@@ -1,0 +1,138 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+.cast-agent-view {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	overflow: hidden;
+}
+
+.cast-agent-empty {
+	padding: 24px 18px;
+	color: var(--vscode-descriptionForeground);
+	font-size: 12px;
+	line-height: 1.6;
+}
+
+.cast-agent-list {
+	flex: 1 1 auto;
+	overflow-y: auto;
+	padding: 6px 0;
+}
+
+.cast-agent-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 14px;
+	cursor: pointer;
+	border-left: 2px solid transparent;
+	opacity: 1;
+	transition: background-color 80ms linear, border-left-color 80ms linear, opacity 180ms ease;
+}
+
+.cast-agent-row:hover {
+	background-color: var(--vscode-list-hoverBackground);
+	border-left-color: var(--vscode-focusBorder);
+}
+
+/* Dim agents whose terminal isn't currently active. */
+.cast-agent-row.cast-agent-dimmed {
+	opacity: 0.42;
+}
+
+.cast-agent-row.cast-agent-dimmed:hover {
+	opacity: 0.85;
+}
+
+/* The active agent — full opacity, color accent on the left edge. */
+.cast-agent-row.cast-agent-active {
+	border-left-color: var(--cast-agent-color, var(--vscode-focusBorder));
+}
+
+.cast-agent-emoji {
+	display: inline-block;
+	margin-right: 6px;
+	font-size: 13px;
+	line-height: 1;
+}
+
+.cast-agent-status-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	flex: 0 0 8px;
+	background-color: #6e7681;
+	box-shadow: 0 0 0 0 currentColor;
+}
+
+.cast-agent-pulse {
+	animation: cast-agent-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes cast-agent-pulse {
+	0% { transform: scale(1); opacity: 1; }
+	50% { transform: scale(1.4); opacity: 0.6; }
+	100% { transform: scale(1); opacity: 1; }
+}
+
+.cast-agent-main {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.cast-agent-title {
+	font-weight: 600;
+	font-size: 13px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.cast-agent-subtitle {
+	font-size: 11px;
+	color: var(--vscode-descriptionForeground);
+	margin-top: 2px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.cast-agent-actions {
+	display: flex;
+	gap: 4px;
+	flex: 0 0 auto;
+	opacity: 0;
+	transition: opacity 80ms linear;
+}
+
+.cast-agent-row:hover .cast-agent-actions {
+	opacity: 1;
+}
+
+.cast-agent-action-btn {
+	background: transparent;
+	border: none;
+	color: var(--vscode-icon-foreground);
+	padding: 4px 6px;
+	cursor: pointer;
+	border-radius: 4px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.cast-agent-action-btn:hover {
+	background-color: var(--vscode-toolbar-hoverBackground);
+}
+
+.cast-agent-row.cast-agent-done .cast-agent-status-dot { background-color: #3fb950 !important; }
+.cast-agent-row.cast-agent-awaiting .cast-agent-status-dot { background-color: #d29922 !important; }
+.cast-agent-row.cast-agent-error .cast-agent-status-dot { background-color: #f85149 !important; }
+.cast-agent-row.cast-agent-awaiting { border-left-color: #d29922; }
+.cast-agent-row.cast-agent-done { border-left-color: #3fb950; }
