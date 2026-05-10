@@ -95,7 +95,6 @@ export class EditorGroupWatermark extends Disposable {
 
 		const elements = h('.editor-group-watermark', [
 			h('.watermark-container', [
-				h('.letterpress'),
 				h('.shortcuts@shortcuts'),
 			])
 		]);

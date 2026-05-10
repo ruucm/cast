@@ -317,7 +317,9 @@ class CastFirstRunOpenContribution implements IWorkbenchContribution {
 	static readonly ID = 'workbench.contrib.castFirstRunOpen';
 	private static readonly STORAGE_OPENED = 'cast.firstRunOpened';
 	private static readonly STORAGE_PLACED_TOP = 'cast.activityBarPlacedTopV1';
+	private static readonly STORAGE_DEBUG_HIDDEN = 'cast.debugViewletHiddenV1';
 	private static readonly PINNED_VIEWLETS_KEY = 'workbench.activity.pinnedViewlets2';
+	private static readonly DEBUG_VIEW_CONTAINER_ID = 'workbench.view.debug';
 
 	constructor(
 		@IStorageService storageService: IStorageService,
@@ -336,6 +338,14 @@ class CastFirstRunOpenContribution implements IWorkbenchContribution {
 		if (!placedTop) {
 			storageService.store(CastFirstRunOpenContribution.STORAGE_PLACED_TOP, true, StorageScope.APPLICATION, StorageTarget.MACHINE);
 			this._reorderCastToTop(storageService);
+		}
+
+		// Stage 3 — hide Run and Debug from the activity bar by default.
+		// F5 / Command Palette still work; users can re-show via View menu.
+		const debugHidden = storageService.getBoolean(CastFirstRunOpenContribution.STORAGE_DEBUG_HIDDEN, StorageScope.APPLICATION, false);
+		if (!debugHidden) {
+			storageService.store(CastFirstRunOpenContribution.STORAGE_DEBUG_HIDDEN, true, StorageScope.APPLICATION, StorageTarget.MACHINE);
+			this._hideDebugViewlet(storageService);
 		}
 	}
 
@@ -366,6 +376,33 @@ class CastFirstRunOpenContribution implements IWorkbenchContribution {
 		// Writing through IStorageService notifies the activity bar via
 		// onDidChangeValue, which triggers updateCompositeBarItemsFromStorage
 		// and re-sorts the bar without a window reload.
+		storageService.store(
+			CastFirstRunOpenContribution.PINNED_VIEWLETS_KEY,
+			JSON.stringify(pinned),
+			StorageScope.PROFILE,
+			StorageTarget.USER,
+		);
+	}
+
+	private _hideDebugViewlet(storageService: IStorageService): void {
+		const raw = storageService.get(CastFirstRunOpenContribution.PINNED_VIEWLETS_KEY, StorageScope.PROFILE, '[]');
+		let pinned: { id: string; pinned: boolean; order?: number; visible: boolean }[];
+		try {
+			pinned = JSON.parse(raw);
+		} catch {
+			pinned = [];
+		}
+		if (!Array.isArray(pinned)) {
+			pinned = [];
+		}
+		const debugIdx = pinned.findIndex(p => p?.id === CastFirstRunOpenContribution.DEBUG_VIEW_CONTAINER_ID);
+		if (debugIdx < 0) {
+			// Storage doesn't list debug yet — push a hidden entry so the
+			// activity bar suppresses it before it ever renders.
+			pinned.push({ id: CastFirstRunOpenContribution.DEBUG_VIEW_CONTAINER_ID, pinned: true, visible: false });
+		} else {
+			pinned[debugIdx] = { ...pinned[debugIdx], visible: false };
+		}
 		storageService.store(
 			CastFirstRunOpenContribution.PINNED_VIEWLETS_KEY,
 			JSON.stringify(pinned),
