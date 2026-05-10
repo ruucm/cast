@@ -317,7 +317,7 @@ class CastFirstRunOpenContribution implements IWorkbenchContribution {
 	static readonly ID = 'workbench.contrib.castFirstRunOpen';
 	private static readonly STORAGE_OPENED = 'cast.firstRunOpened';
 	private static readonly STORAGE_PLACED_TOP = 'cast.activityBarPlacedTopV1';
-	private static readonly STORAGE_DEBUG_HIDDEN = 'cast.debugViewletHiddenV1';
+	private static readonly STORAGE_DEBUG_UNPINNED = 'cast.debugViewletUnpinnedV1';
 	private static readonly PINNED_VIEWLETS_KEY = 'workbench.activity.pinnedViewlets2';
 	private static readonly DEBUG_VIEW_CONTAINER_ID = 'workbench.view.debug';
 
@@ -340,12 +340,24 @@ class CastFirstRunOpenContribution implements IWorkbenchContribution {
 			this._reorderCastToTop(storageService);
 		}
 
-		// Stage 3 — hide Run and Debug from the activity bar by default.
-		// F5 / Command Palette still work; users can re-show via View menu.
-		const debugHidden = storageService.getBoolean(CastFirstRunOpenContribution.STORAGE_DEBUG_HIDDEN, StorageScope.APPLICATION, false);
-		if (!debugHidden) {
-			storageService.store(CastFirstRunOpenContribution.STORAGE_DEBUG_HIDDEN, true, StorageScope.APPLICATION, StorageTarget.MACHINE);
-			this._hideDebugViewlet(storageService);
+		// Stage 3 — unpin Run and Debug from the activity bar by default.
+		// An earlier attempt set `visible: false` here, but the activity bar
+		// flips that flag back to `true` inside `addComposite` whenever the
+		// debug view container is registered (debug.contribution.ts registers
+		// without `hideIfEmpty`, so `shouldBeHidden` always returns false),
+		// and `viewletsWorkspaceState` (WORKSPACE scope) overrides the
+		// PROFILE-scoped `visible` flag on top of that. Switching to
+		// `pinned: false` is what actually sticks: `addComposite` does not
+		// touch the `pinned` flag, the workspace-scoped state does not store
+		// it, and the activity bar only auto-pins a container when no cached
+		// entry exists yet (paneCompositeBar.ts:339-343). F5 / Cmd+Shift+D /
+		// Command Palette / View menu still open the viewlet; while it's the
+		// active sidebar pane the icon shows because of the `activeItem`
+		// fallback in `updateCompositeSwitcher`.
+		const debugUnpinned = storageService.getBoolean(CastFirstRunOpenContribution.STORAGE_DEBUG_UNPINNED, StorageScope.APPLICATION, false);
+		if (!debugUnpinned) {
+			storageService.store(CastFirstRunOpenContribution.STORAGE_DEBUG_UNPINNED, true, StorageScope.APPLICATION, StorageTarget.MACHINE);
+			this._unpinDebugViewlet(storageService);
 		}
 	}
 
@@ -384,7 +396,7 @@ class CastFirstRunOpenContribution implements IWorkbenchContribution {
 		);
 	}
 
-	private _hideDebugViewlet(storageService: IStorageService): void {
+	private _unpinDebugViewlet(storageService: IStorageService): void {
 		const raw = storageService.get(CastFirstRunOpenContribution.PINNED_VIEWLETS_KEY, StorageScope.PROFILE, '[]');
 		let pinned: { id: string; pinned: boolean; order?: number; visible: boolean }[];
 		try {
@@ -397,11 +409,12 @@ class CastFirstRunOpenContribution implements IWorkbenchContribution {
 		}
 		const debugIdx = pinned.findIndex(p => p?.id === CastFirstRunOpenContribution.DEBUG_VIEW_CONTAINER_ID);
 		if (debugIdx < 0) {
-			// Storage doesn't list debug yet — push a hidden entry so the
-			// activity bar suppresses it before it ever renders.
-			pinned.push({ id: CastFirstRunOpenContribution.DEBUG_VIEW_CONTAINER_ID, pinned: true, visible: false });
+			// Storage doesn't list debug yet — push an unpinned entry. The
+			// activity bar's `onDidRegisterViewContainers` then sees a cached
+			// entry and skips its default `compositeBar.pin(...)`.
+			pinned.push({ id: CastFirstRunOpenContribution.DEBUG_VIEW_CONTAINER_ID, pinned: false, visible: true });
 		} else {
-			pinned[debugIdx] = { ...pinned[debugIdx], visible: false };
+			pinned[debugIdx] = { ...pinned[debugIdx], pinned: false, visible: true };
 		}
 		storageService.store(
 			CastFirstRunOpenContribution.PINNED_VIEWLETS_KEY,
