@@ -4,10 +4,6 @@
  *--------------------------------------------------------------------------------------------*/
 
 /* Command Center Integration */
-.unified-agents-bar .command-center .action-item.command-center-center {
-	display: none !important;
-}
-
 .agent-status-enabled .command-center,
 .unified-agents-bar .command-center {
 	overflow: visible !important;
