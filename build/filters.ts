@@ -70,6 +70,7 @@ export const unicodeFilter = Object.freeze<string[]>([
 	'!src/vs/base/browser/dompurify/**',
 	'!src/vs/workbench/services/keybinding/browser/keyboardLayouts/**',
 	'!src/vs/workbench/contrib/terminal/common/scripts/psreadline/**',
+	'!src/vs/workbench/contrib/castAgent/browser/castAgentEmojiCatalog.ts',
 ]);
 
 export const indentationFilter = Object.freeze<string[]>([

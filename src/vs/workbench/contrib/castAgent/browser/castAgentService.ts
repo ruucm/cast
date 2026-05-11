@@ -658,9 +658,34 @@ export class CastAgentService extends Disposable implements ICastAgentService {
 		return agent.emoji || '●';
 	}
 
-	private _avatarDataUri(color: string): string {
-		const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="${color}"/></svg>`;
+	private _iconDataUri(agent: ICastAgent): string {
+		const color = agent.color;
+		const emoji = agent.emoji ? this._escapeXml(agent.emoji) : '';
+		const parts: string[] = [];
+		parts.push(`<circle cx="32" cy="32" r="32" fill="${color}"/>`);
+		if (emoji) {
+			parts.push(`<text x="32" y="34" font-size="38" text-anchor="middle" dominant-baseline="central" font-family="Apple Color Emoji,Segoe UI Emoji,Noto Color Emoji,sans-serif">${emoji}</text>`);
+		}
+		if (agent.svgPath) {
+			const viewBox = agent.svgViewBox ?? '0 0 16 16';
+			parts.push(`<circle cx="50" cy="50" r="13" fill="white"/>`);
+			parts.push(`<svg x="38" y="38" width="24" height="24" viewBox="${viewBox}"><path d="${agent.svgPath}" fill="${color}"/></svg>`);
+		}
+		const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${parts.join('')}</svg>`;
 		return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+	}
+
+	private _escapeXml(s: string): string {
+		return s.replace(/[<>&"']/g, c => {
+			switch (c) {
+				case '<': return '&lt;';
+				case '>': return '&gt;';
+				case '&': return '&amp;';
+				case '"': return '&quot;';
+				case '\'': return '&apos;';
+				default: return c;
+			}
+		});
 	}
 
 	private _fireChange(agent: ICastAgent, reason: ICastAgentChangeEvent['reason']): void {
@@ -862,12 +887,13 @@ export class CastAgentService extends Disposable implements ICastAgentService {
 				this._logService.info(`[CastAgent] OS notification permission=${permission}, dropping`);
 				return;
 			}
-			const title = `${this._charPrefix(agent)} ${agent.name}`;
+			// Title is text-only; rich identity (emoji + brand mark) lives in the icon.
+			const title = agent.name;
 			const n = new NotifCtor(title, {
 				body,
 				silent: false,
 				tag: `cast-agent-${agent.terminalInstanceId}`,
-				icon: this._avatarDataUri(agent.color),
+				icon: this._iconDataUri(agent),
 			});
 			n.onclick = () => {
 				try { instance.focus(true); } catch { /* noop */ }

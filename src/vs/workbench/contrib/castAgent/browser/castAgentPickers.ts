@@ -4,7 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { localize } from '../../../../nls.js';
-import { IQuickInputService, IQuickPickItem } from '../../../../platform/quickinput/common/quickInput.js';
+import { IQuickInputService, IQuickPickItem, QuickPickInput } from '../../../../platform/quickinput/common/quickInput.js';
+import { EMOJI_CATALOG } from './castAgentEmojiCatalog.js';
 
 interface IColorPick extends IQuickPickItem {
 	color?: string;
@@ -27,14 +28,8 @@ const COLOR_PALETTE: ReadonlyArray<{ label: string; value: string }> = [
 	{ label: 'Slate', value: '#64748b' },
 ];
 
-const EMOJI_PALETTE: ReadonlyArray<string> = [
-	// allow-any-unicode-next-line
-	'🟠', '🔴', '🟡', '🟢', '🔵', '🟣', '🩷', '🩵',
-	// allow-any-unicode-next-line
-	'🦊', '🐉', '🐢', '🐧', '🦄', '🐙', '🐝', '🦁',
-	// allow-any-unicode-next-line
-	'⚡', '🚀', '✨', '🔥', '🎯', '🧙', '🎭', '🤖',
-];
+// allow-any-unicode-next-line
+const SUGGESTED_EMOJIS: ReadonlyArray<string> = ['🟠', '🔴', '🟡', '🟢', '🔵', '🟣', '🩷', '🩵', '🦊', '🐉', '🐢', '🐧', '🦄', '🐙', '🐝', '🦁', '⚡', '🚀', '✨', '🔥', '🎯', '🧙', '🎭', '🤖'];
 
 export async function pickColor(quickInputService: IQuickInputService): Promise<string | undefined> {
 	const customLabel = localize('castAgent.color.custom', 'Custom hex…');
@@ -65,12 +60,32 @@ export async function pickColor(quickInputService: IQuickInputService): Promise<
 
 export async function pickEmoji(quickInputService: IQuickInputService): Promise<string | undefined> {
 	const customLabel = localize('castAgent.emoji.custom', 'Type emoji…');
-	const items: IEmojiPick[] = [
-		...EMOJI_PALETTE.map(e => ({ label: e, emoji: e })),
+	const suggestedSet = new Set(SUGGESTED_EMOJIS);
+	const nameByEmoji = new Map<string, string>();
+	for (const entry of EMOJI_CATALOG) {
+		if (!nameByEmoji.has(entry.emoji)) {
+			nameByEmoji.set(entry.emoji, entry.name);
+		}
+	}
+	const suggestedPicks: IEmojiPick[] = SUGGESTED_EMOJIS.map(e => ({
+		label: e,
+		description: nameByEmoji.get(e),
+		emoji: e,
+	}));
+	const catalogPicks: IEmojiPick[] = EMOJI_CATALOG
+		.filter(entry => !suggestedSet.has(entry.emoji))
+		.map(entry => ({ label: entry.emoji, description: entry.name, emoji: entry.emoji }));
+	const items: QuickPickInput<IEmojiPick>[] = [
+		{ type: 'separator', label: localize('castAgent.emoji.suggested', 'Suggested') },
+		...suggestedPicks,
+		{ type: 'separator', label: localize('castAgent.emoji.all', 'All emojis') },
+		...catalogPicks,
+		{ type: 'separator' },
 		{ label: customLabel },
 	];
 	const picked = await quickInputService.pick<IEmojiPick>(items, {
 		placeHolder: localize('castAgent.emoji.pick', 'Pick an emoji'),
+		matchOnDescription: true,
 	});
 	if (!picked) {
 		return undefined;
