@@ -6,6 +6,8 @@
 import { $, append, clearNode, h } from '../../../../base/browser/dom.js';
 import { KeybindingLabel } from '../../../../base/browser/ui/keybindingLabel/keybindingLabel.js';
 import { coalesce, shuffle } from '../../../../base/common/arrays.js';
+import { onUnexpectedError } from '../../../../base/common/errors.js';
+import { splitRecentLabel } from '../../../../base/common/labels.js';
 import { Disposable, DisposableStore } from '../../../../base/common/lifecycle.js';
 import { isMacintosh, isWeb, OS } from '../../../../base/common/platform.js';
 import { localize } from '../../../../nls.js';
@@ -13,9 +15,13 @@ import { CommandsRegistry } from '../../../../platform/commands/common/commands.
 import { IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
 import { ContextKeyExpr, ContextKeyExpression, IContextKeyService } from '../../../../platform/contextkey/common/contextkey.js';
 import { IKeybindingService } from '../../../../platform/keybinding/common/keybinding.js';
+import { ILabelService, Verbosity } from '../../../../platform/label/common/label.js';
 import { IStorageService, StorageScope, StorageTarget, WillSaveStateReason } from '../../../../platform/storage/common/storage.js';
 import { defaultKeybindingLabelStyles } from '../../../../platform/theme/browser/defaultStyles.js';
+import { IWindowOpenable } from '../../../../platform/window/common/window.js';
 import { IWorkspaceContextService, WorkbenchState } from '../../../../platform/workspace/common/workspace.js';
+import { IRecentFolder, IRecentWorkspace, IWorkspacesService, isRecentFolder, isRecentWorkspace } from '../../../../platform/workspaces/common/workspaces.js';
+import { IHostService } from '../../../services/host/browser/host.js';
 
 interface WatermarkEntry {
 	readonly id: string;
@@ -72,11 +78,13 @@ export class EditorGroupWatermark extends Disposable {
 	private readonly cachedWhen: { [when: string]: boolean };
 
 	private readonly shortcuts: HTMLElement;
+	private readonly recents: HTMLElement;
 	private readonly transientDisposables = this._register(new DisposableStore());
 	private readonly keybindingLabels = this._register(new DisposableStore());
 
 	private enabled = false;
 	private workbenchState: WorkbenchState;
+	private recentWorkspacesRequest = 0;
 
 	constructor(
 		container: HTMLElement,
@@ -84,7 +92,10 @@ export class EditorGroupWatermark extends Disposable {
 		@IWorkspaceContextService private readonly contextService: IWorkspaceContextService,
 		@IContextKeyService private readonly contextKeyService: IContextKeyService,
 		@IConfigurationService private readonly configurationService: IConfigurationService,
-		@IStorageService private readonly storageService: IStorageService
+		@IStorageService private readonly storageService: IStorageService,
+		@IWorkspacesService private readonly workspacesService: IWorkspacesService,
+		@ILabelService private readonly labelService: ILabelService,
+		@IHostService private readonly hostService: IHostService
 	) {
 		super();
 
@@ -94,11 +105,13 @@ export class EditorGroupWatermark extends Disposable {
 		const elements = h('.editor-group-watermark', [
 			h('.watermark-container', [
 				h('.shortcuts@shortcuts'),
+				h('.recent-workspaces@recents'),
 			])
 		]);
 
 		append(container, elements.root);
 		this.shortcuts = elements.shortcuts;
+		this.recents = elements.recents;
 
 		this.registerListeners();
 
@@ -122,6 +135,8 @@ export class EditorGroupWatermark extends Disposable {
 			}
 		}));
 
+		this._register(this.workspacesService.onDidChangeRecentlyOpened(() => this.renderRecentWorkspaces()));
+
 		this._register(this.storageService.onWillSaveState(e => {
 			if (e.reason === WillSaveStateReason.SHUTDOWN) {
 				const entries = [...emptyWindowEntries, ...workspaceEntries, ...otherEntries];
@@ -141,6 +156,7 @@ export class EditorGroupWatermark extends Disposable {
 		this.enabled = this.configurationService.getValue<boolean>(EditorGroupWatermark.SETTINGS_KEY);
 
 		clearNode(this.shortcuts);
+		clearNode(this.recents);
 		this.transientDisposables.clear();
 
 		if (!this.enabled) {
@@ -179,6 +195,7 @@ export class EditorGroupWatermark extends Disposable {
 
 		update();
 		this.transientDisposables.add(this.keybindingService.onDidUpdateKeybindings(update));
+		this.renderRecentWorkspaces();
 	}
 
 	private filterEntries(entries: WatermarkEntry[]): WatermarkEntry[] {
@@ -195,5 +212,64 @@ export class EditorGroupWatermark extends Disposable {
 			.filter(entry => !!this.keybindingService.lookupKeybinding(entry.id));
 
 		return filteredEntries;
+	}
+
+	private renderRecentWorkspaces(): void {
+		const request = ++this.recentWorkspacesRequest;
+		clearNode(this.recents);
+
+		if (!this.enabled || this.workbenchState !== WorkbenchState.EMPTY) {
+			return;
+		}
+
+		this.workspacesService.getRecentlyOpened().then(({ workspaces }) => {
+			if (request !== this.recentWorkspacesRequest || !this.enabled || this.workbenchState !== WorkbenchState.EMPTY) {
+				return;
+			}
+
+			const recentWorkspaces = workspaces
+				.filter(recent => isRecentFolder(recent) || isRecentWorkspace(recent))
+				.slice(0, 5);
+
+			if (!recentWorkspaces.length) {
+				return;
+			}
+
+			const box = append(this.recents, $('.recent-workspaces-box'));
+			append(box, $('h2', undefined, localize('watermark.recentFolders', "Recent Folders")));
+
+			const list = append(box, $('ul'));
+			for (const recent of recentWorkspaces) {
+				this.renderRecentWorkspace(list, recent);
+			}
+		}).catch(onUnexpectedError);
+	}
+
+	private renderRecentWorkspace(container: HTMLElement, recent: IRecentFolder | IRecentWorkspace): void {
+		let fullPath: string;
+		let windowOpenable: IWindowOpenable;
+		if (isRecentFolder(recent)) {
+			fullPath = recent.label || this.labelService.getWorkspaceLabel(recent.folderUri, { verbose: Verbosity.LONG });
+			windowOpenable = { folderUri: recent.folderUri };
+		} else {
+			fullPath = recent.label || this.labelService.getWorkspaceLabel(recent.workspace, { verbose: Verbosity.LONG });
+			windowOpenable = { workspaceUri: recent.workspace.configPath };
+		}
+
+		const { name, parentPath } = splitRecentLabel(fullPath);
+		const item = append(container, $('li'));
+		const button = append(item, $('button.recent-workspace'));
+		button.title = fullPath;
+		button.setAttribute('aria-label', localize('watermark.openRecentFolderWithPath', "Open folder {0} with path {1}", name, parentPath));
+
+		append(button, $('span.name', undefined, name));
+		append(button, $('span.path', undefined, parentPath));
+
+		button.addEventListener('click', e => {
+			this.hostService.openWindow([windowOpenable], {
+				forceNewWindow: e.ctrlKey || e.metaKey,
+				remoteAuthority: recent.remoteAuthority || null
+			});
+		});
 	}
 }

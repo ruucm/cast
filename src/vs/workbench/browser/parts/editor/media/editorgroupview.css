@@ -83,7 +83,7 @@
 .monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark  {
 	display: flex;
 	height: 100%;
-	max-width: 272px;
+	max-width: 320px;
 	margin: auto;
 	flex-direction: column;
 	align-items: center;
@@ -170,6 +170,77 @@
 .monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark .shortcuts dd {
 	text-align: left;
 	margin-inline-start: 24px;
+}
+
+.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark .recent-workspaces {
+	width: 100%;
+}
+
+.monaco-workbench .part.editor > .content:not(.empty) .editor-group-container > .editor-group-watermark .recent-workspaces,
+.monaco-workbench .part.editor > .content.auxiliary .editor-group-container > .editor-group-watermark .recent-workspaces,
+.monaco-workbench .part.editor > .content .editor-group-container.max-height-478px > .editor-group-watermark .recent-workspaces {
+	display: none;
+}
+
+.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark .recent-workspaces-box {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark .recent-workspaces-box h2 {
+	margin: 0;
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--vscode-descriptionForeground);
+}
+
+.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark .recent-workspaces-box ul {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark .recent-workspaces-box li {
+	margin: 0;
+	padding: 0;
+}
+
+.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark .recent-workspaces-box .recent-workspace {
+	display: flex;
+	width: 100%;
+	min-width: 0;
+	padding: 3px 0;
+	border: 0;
+	background: none;
+	color: var(--vscode-textLink-foreground);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark .recent-workspaces-box .recent-workspace:hover .name,
+.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark .recent-workspaces-box .recent-workspace:focus-visible .name {
+	text-decoration: underline;
+}
+
+.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark .recent-workspaces-box .recent-workspace .name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark .recent-workspaces-box .recent-workspace .path {
+	min-width: 0;
+	margin-inline-start: 8px;
+	overflow: hidden;
+	color: var(--vscode-descriptionForeground);
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 /* Title */
