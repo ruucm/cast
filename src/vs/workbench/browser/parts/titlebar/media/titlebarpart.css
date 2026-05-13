@@ -169,7 +169,7 @@
 	display: flex;
 	align-items: stretch;
 	color: var(--vscode-commandCenter-foreground);
-	background-color: var(--vscode-commandCenter-background);
+	background-color: transparent;
 	border: 1px solid transparent;
 	overflow: hidden;
 	margin: 0 6px;
