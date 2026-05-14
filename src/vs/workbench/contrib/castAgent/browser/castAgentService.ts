@@ -10,9 +10,11 @@ import { mainWindow } from '../../../../base/browser/window.js';
 import { Disposable, DisposableMap, IDisposable, MutableDisposable, toDisposable } from '../../../../base/common/lifecycle.js';
 import { URI } from '../../../../base/common/uri.js';
 import { IFileService } from '../../../../platform/files/common/files.js';
+import { FocusMode } from '../../../../platform/native/common/native.js';
 import { INotificationService, Severity } from '../../../../platform/notification/common/notification.js';
 import { ICommandDetectionCapability, ITerminalCommand, TerminalCapability } from '../../../../platform/terminal/common/capabilities/capabilities.js';
 import { ITerminalLogService } from '../../../../platform/terminal/common/terminal.js';
+import { IHostService } from '../../../services/host/browser/host.js';
 import { IPathService } from '../../../services/path/common/pathService.js';
 import { ITerminalInstance, ITerminalService } from '../../terminal/browser/terminal.js';
 import {
@@ -58,6 +60,7 @@ export class CastAgentService extends Disposable implements ICastAgentService {
 		@ITerminalLogService private readonly _logService: ITerminalLogService,
 		@IFileService private readonly _fileService: IFileService,
 		@IPathService private readonly _pathService: IPathService,
+		@IHostService private readonly _hostService: IHostService,
 	) {
 		super();
 
@@ -895,8 +898,19 @@ export class CastAgentService extends Disposable implements ICastAgentService {
 				tag: `cast-agent-${agent.terminalInstanceId}`,
 				icon: this._iconDataUri(agent),
 			});
-			n.onclick = () => {
-				try { instance.focus(true); } catch { /* noop */ }
+			n.onclick = async () => {
+				// macOS activates the app on notification click and focuses its most-recent
+				// window — which may not be the Cast window that owns this terminal. Bring
+				// our window forward first, then reveal + focus the terminal pane.
+				try {
+					const targetWindow = instance.domElement ? dom.getWindow(instance.domElement) : mainWindow;
+					await this._hostService.focus(targetWindow, { mode: FocusMode.Force });
+				} catch { /* noop */ }
+				try {
+					this._terminalService.setActiveInstance(instance);
+					await this._terminalService.revealTerminal(instance);
+					instance.focus(true);
+				} catch { /* noop */ }
 			};
 			this._logService.info('[CastAgent] OS notification fired');
 		} catch (err) {
